@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestAES256GCMEncryptDecrypt(t *testing.T) {
+func TestAES256GCMSealDecrypt(t *testing.T) {
 	key, err := GenerateRandomSymmetricKey(32)
 	if err != nil {
 		t.Fatalf("failed to generate key: %v", err)
@@ -36,7 +36,7 @@ func TestAES256GCMEncryptDecrypt(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ciphertext, err := AES256GCMEncrypt(key, tt.plaintext, tt.additionalData)
+			ciphertext, err := AES256GCMSeal(key, tt.plaintext, tt.additionalData)
 			if err != nil {
 				t.Fatalf("encryption failed: %v", err)
 			}
@@ -45,7 +45,7 @@ func TestAES256GCMEncryptDecrypt(t *testing.T) {
 				t.Fatal("ciphertext should differ from plaintext")
 			}
 
-			decrypted, err := AES256GCMDecrypt(key, ciphertext, tt.additionalData)
+			decrypted, err := AES256GCMOpen(key, ciphertext, tt.additionalData)
 			if err != nil {
 				t.Fatalf("decryption failed: %v", err)
 			}
@@ -57,7 +57,7 @@ func TestAES256GCMEncryptDecrypt(t *testing.T) {
 	}
 }
 
-func TestAES256GCMEncrypt_InvalidKeySize(t *testing.T) {
+func TestAES256GCMSeal_InvalidKeySize(t *testing.T) {
 	tests := []struct {
 		name string
 		key  []byte
@@ -69,7 +69,7 @@ func TestAES256GCMEncrypt_InvalidKeySize(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ciphertext, err := AES256GCMEncrypt(tt.key, []byte("plaintext"), nil)
+			ciphertext, err := AES256GCMSeal(tt.key, []byte("plaintext"), nil)
 
 			if !errors.Is(err, ErrInvalidKeySize) {
 				t.Fatalf("expected ErrInvalidKeySize, got %v", err)
@@ -82,10 +82,10 @@ func TestAES256GCMEncrypt_InvalidKeySize(t *testing.T) {
 	}
 }
 
-func TestAES256GCMDecrypt_InvalidKeySize(t *testing.T) {
+func TestAES256GCMOpen_InvalidKeySize(t *testing.T) {
 	ciphertext := make([]byte, 32)
 
-	plaintext, err := AES256GCMDecrypt(make([]byte, 16), ciphertext, nil)
+	plaintext, err := AES256GCMOpen(make([]byte, 16), ciphertext, nil)
 
 	if !errors.Is(err, ErrInvalidKeySize) {
 		t.Fatalf("expected ErrInvalidKeySize, got %v", err)
@@ -96,10 +96,10 @@ func TestAES256GCMDecrypt_InvalidKeySize(t *testing.T) {
 	}
 }
 
-func TestAES256GCMDecrypt_CiphertextTooShort(t *testing.T) {
+func TestAES256GCMOpen_CiphertextTooShort(t *testing.T) {
 	key := make([]byte, 32)
 
-	plaintext, err := AES256GCMDecrypt(key, []byte("short"), nil)
+	plaintext, err := AES256GCMOpen(key, []byte("short"), nil)
 
 	if !errors.Is(err, ErrCiphertextShort) {
 		t.Fatalf("expected ErrCiphertextShort, got %v", err)
@@ -110,13 +110,13 @@ func TestAES256GCMDecrypt_CiphertextTooShort(t *testing.T) {
 	}
 }
 
-func TestAES256GCMDecrypt_InvalidAuthentication(t *testing.T) {
+func TestAES256GCMOpen_InvalidAuthentication(t *testing.T) {
 	key, err := GenerateRandomSymmetricKey(32)
 	if err != nil {
 		t.Fatalf("failed to generate key: %v", err)
 	}
 
-	ciphertext, err := AES256GCMEncrypt(key, []byte("secret message"), []byte("header"))
+	ciphertext, err := AES256GCMSeal(key, []byte("secret message"), []byte("header"))
 	if err != nil {
 		t.Fatalf("encryption failed: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestAES256GCMDecrypt_InvalidAuthentication(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			plaintext, err := AES256GCMDecrypt(tt.key, tt.ciphertext, tt.additionalData)
+			plaintext, err := AES256GCMOpen(tt.key, tt.ciphertext, tt.additionalData)
 
 			if err == nil {
 				t.Fatal("expected authentication failure")
@@ -165,18 +165,18 @@ func TestAES256GCMDecrypt_InvalidAuthentication(t *testing.T) {
 	}
 }
 
-func TestAES256GCMEncrypt_Nonce(t *testing.T) {
+func TestAES256GCMSeal_Nonce(t *testing.T) {
 	key, err := GenerateRandomSymmetricKey(32)
 	if err != nil {
 		t.Fatalf("failed to generate key: %v", err)
 	}
 
-	ciphertext1, err := AES256GCMEncrypt(key, []byte("message"), nil)
+	ciphertext1, err := AES256GCMSeal(key, []byte("message"), nil)
 	if err != nil {
 		t.Fatalf("first encryption failed: %v", err)
 	}
 
-	ciphertext2, err := AES256GCMEncrypt(key, []byte("message"), nil)
+	ciphertext2, err := AES256GCMSeal(key, []byte("message"), nil)
 	if err != nil {
 		t.Fatalf("second encryption failed: %v", err)
 	}
@@ -195,7 +195,7 @@ func TestAES256GCMEncrypt_Nonce(t *testing.T) {
 	}
 
 	for i, ciphertext := range [][]byte{ciphertext1, ciphertext2} {
-		plaintext, err := AES256GCMDecrypt(key, ciphertext, nil)
+		plaintext, err := AES256GCMOpen(key, ciphertext, nil)
 		if err != nil {
 			t.Fatalf("decryption %d failed: %v", i+1, err)
 		}

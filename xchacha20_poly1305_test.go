@@ -8,7 +8,7 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
-func TestXChaCha20Poly1305EncryptDecrypt(t *testing.T) {
+func TestXChaCha20Poly1305SealDecrypt(t *testing.T) {
 	key, err := GenerateRandomSymmetricKey(chacha20poly1305.KeySize)
 	if err != nil {
 		t.Fatalf("failed to generate key: %v", err)
@@ -38,7 +38,7 @@ func TestXChaCha20Poly1305EncryptDecrypt(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ciphertext, err := XChaCha20Poly1305Encrypt(key, tt.plaintext, tt.additionalData)
+			ciphertext, err := XChaCha20Poly1305Seal(key, tt.plaintext, tt.additionalData)
 			if err != nil {
 				t.Fatalf("encryption failed: %v", err)
 			}
@@ -47,7 +47,7 @@ func TestXChaCha20Poly1305EncryptDecrypt(t *testing.T) {
 				t.Fatal("ciphertext should differ from plaintext")
 			}
 
-			decrypted, err := XChaCha20Poly1305Decrypt(key, ciphertext, tt.additionalData)
+			decrypted, err := XChaCha20Poly1305Open(key, ciphertext, tt.additionalData)
 			if err != nil {
 				t.Fatalf("decryption failed: %v", err)
 			}
@@ -59,7 +59,7 @@ func TestXChaCha20Poly1305EncryptDecrypt(t *testing.T) {
 	}
 }
 
-func TestXChaCha20Poly1305Encrypt_InvalidKeySize(t *testing.T) {
+func TestXChaCha20Poly1305Seal_InvalidKeySize(t *testing.T) {
 	tests := []struct {
 		name string
 		key  []byte
@@ -71,7 +71,7 @@ func TestXChaCha20Poly1305Encrypt_InvalidKeySize(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ciphertext, err := XChaCha20Poly1305Encrypt(tt.key, []byte("plaintext"), nil)
+			ciphertext, err := XChaCha20Poly1305Seal(tt.key, []byte("plaintext"), nil)
 
 			if !errors.Is(err, ErrInvalidKeySize) {
 				t.Fatalf("expected ErrInvalidKeySize, got %v", err)
@@ -84,10 +84,10 @@ func TestXChaCha20Poly1305Encrypt_InvalidKeySize(t *testing.T) {
 	}
 }
 
-func TestXChaCha20Poly1305Decrypt_InvalidKeySize(t *testing.T) {
+func TestXChaCha20Poly1305Open_InvalidKeySize(t *testing.T) {
 	ciphertext := make([]byte, 40)
 
-	plaintext, err := XChaCha20Poly1305Decrypt(make([]byte, 16), ciphertext, nil)
+	plaintext, err := XChaCha20Poly1305Open(make([]byte, 16), ciphertext, nil)
 
 	if !errors.Is(err, ErrInvalidKeySize) {
 		t.Fatalf("expected ErrInvalidKeySize, got %v", err)
@@ -98,10 +98,10 @@ func TestXChaCha20Poly1305Decrypt_InvalidKeySize(t *testing.T) {
 	}
 }
 
-func TestXChaCha20Poly1305Decrypt_CiphertextTooShort(t *testing.T) {
+func TestXChaCha20Poly1305Open_CiphertextTooShort(t *testing.T) {
 	key := make([]byte, chacha20poly1305.KeySize)
 
-	plaintext, err := XChaCha20Poly1305Decrypt(key, []byte("short"), nil)
+	plaintext, err := XChaCha20Poly1305Open(key, []byte("short"), nil)
 
 	if !errors.Is(err, ErrCiphertextShort) {
 		t.Fatalf("expected ErrCiphertextShort, got %v", err)
@@ -112,13 +112,13 @@ func TestXChaCha20Poly1305Decrypt_CiphertextTooShort(t *testing.T) {
 	}
 }
 
-func TestXChaCha20Poly1305Decrypt_InvalidAuthentication(t *testing.T) {
+func TestXChaCha20Poly1305Open_InvalidAuthentication(t *testing.T) {
 	key, err := GenerateRandomSymmetricKey(chacha20poly1305.KeySize)
 	if err != nil {
 		t.Fatalf("failed to generate key: %v", err)
 	}
 
-	ciphertext, err := XChaCha20Poly1305Encrypt(key, []byte("secret message"), []byte("header"))
+	ciphertext, err := XChaCha20Poly1305Seal(key, []byte("secret message"), []byte("header"))
 	if err != nil {
 		t.Fatalf("encryption failed: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestXChaCha20Poly1305Decrypt_InvalidAuthentication(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			plaintext, err := XChaCha20Poly1305Decrypt(tt.key, tt.ciphertext, tt.additionalData)
+			plaintext, err := XChaCha20Poly1305Open(tt.key, tt.ciphertext, tt.additionalData)
 
 			if err == nil {
 				t.Fatal("expected authentication failure")
@@ -167,18 +167,18 @@ func TestXChaCha20Poly1305Decrypt_InvalidAuthentication(t *testing.T) {
 	}
 }
 
-func TestXChaCha20Poly1305Encrypt_Nonce(t *testing.T) {
+func TestXChaCha20Poly1305Seal_Nonce(t *testing.T) {
 	key, err := GenerateRandomSymmetricKey(chacha20poly1305.KeySize)
 	if err != nil {
 		t.Fatalf("failed to generate key: %v", err)
 	}
 
-	ciphertext1, err := XChaCha20Poly1305Encrypt(key, []byte("message"), nil)
+	ciphertext1, err := XChaCha20Poly1305Seal(key, []byte("message"), nil)
 	if err != nil {
 		t.Fatalf("first encryption failed: %v", err)
 	}
 
-	ciphertext2, err := XChaCha20Poly1305Encrypt(key, []byte("message"), nil)
+	ciphertext2, err := XChaCha20Poly1305Seal(key, []byte("message"), nil)
 	if err != nil {
 		t.Fatalf("second encryption failed: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestXChaCha20Poly1305Encrypt_Nonce(t *testing.T) {
 	}
 
 	for i, ciphertext := range [][]byte{ciphertext1, ciphertext2} {
-		plaintext, err := XChaCha20Poly1305Decrypt(key, ciphertext, nil)
+		plaintext, err := XChaCha20Poly1305Open(key, ciphertext, nil)
 		if err != nil {
 			t.Fatalf("decryption %d failed: %v", i+1, err)
 		}

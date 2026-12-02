@@ -5,7 +5,7 @@ import (
 	"crypto/cipher"
 )
 
-func AES256GCMEncrypt(key, plaintext, additionalData []byte) ([]byte, error) {
+func AES256GCMSeal(key, plaintext, additionalData []byte) ([]byte, error) {
 	if len(key) != 32 {
 		return nil, ErrInvalidKeySize
 	}
@@ -29,7 +29,7 @@ func AES256GCMEncrypt(key, plaintext, additionalData []byte) ([]byte, error) {
 	return ciphertext, nil
 }
 
-func AES256GCMDecrypt(key, ciphertext, additionalData []byte) ([]byte, error) {
+func AES256GCMOpen(key, ciphertext, additionalData []byte) ([]byte, error) {
 	if len(key) != 32 {
 		return nil, ErrInvalidKeySize
 	}

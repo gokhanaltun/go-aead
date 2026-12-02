@@ -4,7 +4,7 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
-func XChaCha20Poly1305Encrypt(key, plaintext, additionalData []byte) ([]byte, error) {
+func XChaCha20Poly1305Seal(key, plaintext, additionalData []byte) ([]byte, error) {
 	if len(key) != chacha20poly1305.KeySize {
 		return nil, ErrInvalidKeySize
 	}
@@ -24,7 +24,7 @@ func XChaCha20Poly1305Encrypt(key, plaintext, additionalData []byte) ([]byte, er
 	return ciphertext, nil
 }
 
-func XChaCha20Poly1305Decrypt(key, ciphertext, additionalData []byte) ([]byte, error) {
+func XChaCha20Poly1305Open(key, ciphertext, additionalData []byte) ([]byte, error) {
 	if len(key) != chacha20poly1305.KeySize {
 		return nil, ErrInvalidKeySize
 	}

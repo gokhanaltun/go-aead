@@ -51,12 +51,12 @@ func main() {
     plaintext := []byte("Hello, world!")
     additionalData := []byte("optional metadata")
 
-    ciphertext, err := aead.AES256GCMEncrypt(key, plaintext, additionalData)
+    ciphertext, err := aead.AES256GCMSeal(key, plaintext, additionalData)
     if err != nil {
         panic(err)
     }
 
-    decrypted, err := aead.AES256GCMDecrypt(key, ciphertext, additionalData)
+    decrypted, err := aead.AES256GCMOpen(key, ciphertext, additionalData)
     if err != nil {
         panic(err)
     }
@@ -85,12 +85,12 @@ func main() {
     plaintext := []byte("Hello, world!")
     additionalData := []byte("optional metadata")
 
-    ciphertext, err := aead.XChaCha20Poly1305Encrypt(key, plaintext, additionalData)
+    ciphertext, err := aead.XChaCha20Poly1305Seal(key, plaintext, additionalData)
     if err != nil {
         panic(err)
     }
 
-    decrypted, err := aead.XChaCha20Poly1305Decrypt(key, ciphertext, additionalData)
+    decrypted, err := aead.XChaCha20Poly1305Open(key, ciphertext, additionalData)
     if err != nil {
         panic(err)
     }

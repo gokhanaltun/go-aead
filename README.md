@@ -1,14 +1,15 @@
 # go-aead
 
-A small Go package containing AEAD encryption utilities that I use across my own projects.
+A small Go package containing AEAD encryption utilities and key derivation functions that I use across my own projects.
 
-The goal is to avoid rewriting the same encryption and decryption code in different projects while keeping the API simple and straightforward.
+The goal is to avoid rewriting the same encryption, decryption, and key derivation code in different projects while keeping the API simple and straightforward.
 
 The package currently provides:
 
 - AES-256-GCM
 - XChaCha20-Poly1305
 - Random symmetric key generation
+- HKDF-based symmetric key derivation
 
 ## Installation
 
@@ -99,6 +100,121 @@ func main() {
 }
 ```
 
+## HKDF Key Derivation
+
+The package provides HKDF-based symmetric key derivation using Go's standard `crypto/hkdf` package.
+
+You can derive keys from existing secret material or generate the secret and salt automatically.
+
+### Generate a key from existing secret and salt
+
+Use `GenerateSymmetricKeyFromHKDF` when you already have the input key material and salt.
+
+```go
+package main
+
+import (
+    "crypto/sha512"
+    "fmt"
+
+    "github.com/gokhanaltun/go-aead"
+)
+
+func main() {
+    secret, err := aead.GenerateRandomSymmetricKey(32)
+    if err != nil {
+        panic(err)
+    }
+
+    salt, err := aead.GenerateRandomSymmetricKey(32)
+    if err != nil {
+        panic(err)
+    }
+
+    info := []byte("dek")
+
+    key, err := aead.GenerateSymmetricKeyFromHKDF(
+        sha512.New,
+        secret,
+        salt,
+        info,
+        32,
+    )
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Printf("%x\n", key)
+}
+```
+
+### Generate a key with random secret and salt
+
+Use `GenerateSymmetricKeyFromRandomHKDF` when you want the package to generate the secret and salt automatically.
+
+```go
+package main
+
+import (
+    "crypto/sha512"
+    "fmt"
+
+    "github.com/gokhanaltun/go-aead"
+)
+
+func main() {
+    info := []byte("dek")
+
+    secret, salt, key, err := aead.GenerateSymmetricKeyFromRandomHKDF(
+        sha512.New,
+        info,
+        32,
+    )
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Printf("Secret: %x\n", secret)
+    fmt.Printf("Salt:   %x\n", salt)
+    fmt.Printf("Key:    %x\n", key)
+}
+```
+
+The function generates a 32-byte secret and a 32-byte salt, then derives the requested key using HKDF.
+
+### Re-derive a previously generated key
+
+To derive the same key again, use the original secret, salt, and info values.
+
+```go
+key, err := aead.GenerateSymmetricKeyFromHKDF(
+    sha512.New,
+    secret,
+    salt,
+    info,
+    32,
+)
+if err != nil {
+    panic(err)
+}
+```
+
+The same inputs always produce the same derived key.
+
+### HKDF parameters
+
+- `h`: Hash function factory, such as `sha256.New` or `sha512.New`.
+- `secret`: Input keying material (IKM).
+- `salt`: Salt used during HKDF extraction.
+- `info`: Context-specific information used during key expansion.
+- `keySize`: Desired output key length in bytes.
+
+The `info` parameter can be used to derive independent keys for different purposes from the same secret material.
+
+For example, you can use different values such as `"dek"`, `"authentication"`, or `"encryption"` to derive keys for separate purposes.
+
+**Important:** Store the original secret and salt securely if you need to derive the same key again. The `info` value must also remain unchanged.
+
 ## Additional Authenticated Data (AAD)
 
 Both encryption algorithms support Additional Authenticated Data (AAD).
@@ -129,10 +245,12 @@ The package exposes the following sentinel errors:
 
 ## Notes
 
-- Keys are generated using Go's `crypto/rand`.
-- Encryption and decryption use Go's standard cryptographic implementations and `golang.org/x/crypto`.
+- Keys and nonces are generated using Go's `crypto/rand`.
+- AES-GCM uses Go's standard `crypto/aes` and `crypto/cipher` packages.
+- XChaCha20-Poly1305 uses `golang.org/x/crypto`.
+- HKDF uses Go's standard `crypto/hkdf` package.
 - Nonces are generated internally for each encryption operation.
-- Keep encryption keys secret and store them securely.
+- Keep encryption keys and key derivation material secret and store them securely.
 - Nonces must never be reused with the same key.
 
 ## Testing
